@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YouTube Detail Extractor</title>
+    <style>
+        /* ... (Aapka original style yahan paste karein) ... */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: sans-serif; background: #f4f4f9; padding: 20px; }
+        .wrap { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        .top { display: flex; gap: 10px; margin-bottom: 20px; }
+        input { flex: 1; padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+        button { padding: 10px 20px; background: #ff0000; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .results { display: none; margin-top: 20px; }
+        .thumb { width: 100%; border-radius: 8px; margin-bottom: 15px; }
+        .tag { display: inline-block; background: #eee; padding: 5px 10px; margin: 3px; border-radius: 4px; font-size: 12px; }
+        .section { margin-top: 15px; border-top: 1px solid #eee; pt: 10px; }
+        .loader { display: none; text-align: center; padding: 20px; }
+        .error-box { color: red; display: none; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="wrap">
+    <div class="top">
+        <input type="text" id="url-input" placeholder="Paste YouTube video URL here...">
+        <button id="fetch-btn" onclick="fetchDetails()">Extract</button>
+    </div>
+    
+    <div class="error-box" id="err"></div>
+    <div class="loader" id="loader">Processing... Please wait.</div>
+    
+    <div class="results" id="results">
+        <img id="res-thumb" class="thumb" src="" alt="Thumbnail">
+        <h2 id="res-title"></h2>
+        <p><strong>Channel:</strong> <span id="res-channel"></span></p>
+        
+        <div class="section">
+            <p><strong>Tags:</strong></p>
+            <div id="res-tags"></div>
+        </div>
+        
+        <div class="section">
+            <p><strong>Description:</strong></p>
+            <pre id="res-desc" style="white-space: pre-wrap; font-size: 14px; background: #f9f9f9; padding: 10px;"></pre>
+        </div>
+    </div>
+</div>
+
+<script>
+function extractVideoId(url) {
+    const patterns = [/[?&]v=([^&#]+)/, /youtu\.be\/([^?&#]+)/, /youtube\.com\/shorts\/([^?&#]+)/];
+    for (const p of patterns) {
+        const m = url.match(p);
+        if (m) return m[1];
+    }
+    return null;
+}
+
+async function fetchDetails() {
+    const url = document.getElementById('url-input').value;
+    const vid = extractVideoId(url);
+    const errEl = document.getElementById('err');
+    const resultsEl = document.getElementById('results');
+    const loader = document.getElementById('loader');
+
+    if (!vid) {
+        errEl.innerText = "Invalid YouTube URL";
+        errEl.style.display = "block";
+        return;
+    }
+
+    errEl.style.display = "none";
+    resultsEl.style.display = "none";
+    loader.style.display = "block";
+
+    try {
+        // Humne ab direct AI ko call nahi kiya, apne backend ko kiya
+        const response = await fetch('/api/extract', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ videoId: vid })
+        });
+
+        const data = await response.json();
+
+        if (data.error) throw new Error(data.error);
+
+        // UI Update
+        document.getElementById('res-title').innerText = data.title;
+        document.getElementById('res-channel').innerText = data.channel;
+        document.getElementById('res-thumb').src = data.thumbnail;
+        document.getElementById('res-desc').innerText = data.description;
+        
+        const tagsHtml = data.tags.map(t => `<span class="tag">${t}</span>`).join('');
+        document.getElementById('res-tags').innerHTML = tagsHtml || "No tags found";
+
+        resultsEl.style.display = "block";
+    } catch (e) {
+        errEl.innerText = "Error: " + e.message;
+        errEl.style.display = "block";
+    } finally {
+        loader.style.display = "none";
+    }
+}
+</script>
+
+</body>
+</html>
